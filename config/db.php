@@ -3,7 +3,7 @@
 return [
     'class' => 'yii\db\Connection',
     'dsn' => 'mysql:host=localhost;dbname=upos',
-    'username' => 'root',
-    'password' => 'juma@123',
+    'username' => 'Juma@1234567890',
+    'password' => 'upos',
     'charset' => 'utf8'
 ];
