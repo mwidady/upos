@@ -92,7 +92,7 @@ class InvoicesController extends Controller
 
 
     $receiptItemsQuery = (new \yii\db\Query())
-    ->select(['T.id', 'I.name','T.price',
+    ->select(['T.id', 'I.name', 'I.image', 'T.price',
     'T.quantity','I.supplier','I.vat',
     'I.unit','T.ts_time'])
     ->from('items I')

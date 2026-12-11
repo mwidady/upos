@@ -10,6 +10,25 @@ use yii\widgets\Pjax;
 use yii\web\JsExpression;
 
 $this->title = 'Sales';
+$this->registerCss(<<<CSS
+.sale-item-select-option,
+.sale-item-select-selection {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+}
+.sale-item-select-option img,
+.sale-item-select-selection img {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 3px;
+}
+CSS
+);
 $customerDetailsUrl = Json::htmlEncode(Url::to(['/items/cdetails']));
 $selectedCustomerId = Json::htmlEncode((string) $customer->id);
 $this->registerJs("jQuery(function($) {
@@ -74,6 +93,20 @@ $this->registerJs("jQuery(function($) {
                 'pluginOptions' => [
                 'allowClear' => true,
                 'minimumInputLength' => 0,
+                'templateResult' => new JsExpression('function(item) {
+                    if (!item.id) { return item.text; }
+                    var $option = $("<span>", {"class": "sale-item-select-option"});
+                    $("<img>", {src: item.image, alt: ""}).appendTo($option);
+                    $("<span>").text(item.text || "").appendTo($option);
+                    return $option;
+                }'),
+                'templateSelection' => new JsExpression('function(item) {
+                    if (!item.id) { return item.text; }
+                    var $selection = $("<span>", {"class": "sale-item-select-selection"});
+                    $("<img>", {src: item.image, alt: ""}).appendTo($selection);
+                    $("<span>").text(item.text || "").appendTo($selection);
+                    return $selection;
+                }'),
                 'ajax' => [
                     'url' => Url::to(['/items/search-sale-items']),
                     'dataType' => 'json',

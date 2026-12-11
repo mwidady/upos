@@ -10,7 +10,7 @@ use yii\widgets\ActiveForm;
 <div class="container-fluid">
     <hr>
     <div class="row-fluid">
-        <?php $form = ActiveForm::begin(); ?>
+        <?php $form = ActiveForm::begin(['options' => ['enctype' => 'multipart/form-data']]); ?>
     <div class="span5">
         <div class="widget-box">
             <div class="widget-title"> <span class="icon"> <i class="icon-align-justify"></i> </span>
@@ -33,6 +33,12 @@ use yii\widgets\ActiveForm;
         <div class="controls">
             <?= $form->field($model, 'brand')->textInput(['maxlength' => true,'class' => 'span11']) ?>
         </div>
+        </div>
+        <div class="control-group">
+            <div class="controls">
+                <?= $form->field($model, 'imageFile')->fileInput(['accept' => 'image/png,image/jpeg,image/gif,image/webp']) ?>
+                <?= Html::img($model->imageUrl, ['alt' => $model->image ? 'Current item image' : 'No item image uploaded', 'style' => 'max-width:120px;max-height:120px;margin:0 0 12px']) ?>
+            </div>
         </div>
         <div class="control-group">
         <div class="controls">

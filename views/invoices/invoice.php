@@ -6,6 +6,18 @@ use yii\helpers\ArrayHelper;
 use yii\helpers\Url;
 
 $img = Url::to('@web/');
+$itemImageUrl = static function ($image) {
+    $relativePath = is_string($image) ? ltrim($image, '/') : '';
+    if (strpos($relativePath, 'uploads/items/') !== 0) {
+        $relativePath = '';
+    }
+
+    if ($relativePath === '' || !is_file(Yii::getAlias('@webroot/' . $relativePath))) {
+        $relativePath = 'images/no-image.svg';
+    }
+
+    return rtrim(Yii::$app->request->baseUrl, '/') . '/' . $relativePath;
+};
 $this->title = 'Invoice';
 $this->params['breadcrumbs'][] = $this->title;
 
@@ -97,7 +109,15 @@ $this->registerCssFile("@web/css/style2.css");
                                             <td>
                                                 <center><?= $count; ?></center>
                                             </td>
-                                            <td><?= $items['name']; ?></td>
+                                            <td>
+                                                <?= Html::img($itemImageUrl($items['image'] ?? null), [
+                                                    'alt' => '',
+                                                    'width' => 36,
+                                                    'height' => 36,
+                                                    'style' => 'width:36px;height:36px;object-fit:contain;vertical-align:middle;margin-right:8px',
+                                                ]) ?>
+                                                <?= Html::encode($items['name']) ?>
+                                            </td>
                                             <td class="right"><?= $items['unit']; ?></td>
                                             <td class="right"><?= $items['quantity']; ?></td>
                                             <td class="right"><?= number_format($items['price'], 2); ?></td>

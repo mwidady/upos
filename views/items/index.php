@@ -24,6 +24,14 @@ $this->params['breadcrumbs'][] = $this->title;
         'columns' => [
             ['class' => 'yii\grid\SerialColumn'],
 
+            [
+                'label' => 'Image',
+                'format' => 'raw',
+                'value' => function ($model) {
+                    return Html::img($model->imageUrl, ['alt' => $model->name, 'loading' => 'lazy', 'decoding' => 'async', 'style' => 'width:48px;height:48px;object-fit:contain']);
+                },
+            ],
+
            // 'id',
             'name',
             'description',

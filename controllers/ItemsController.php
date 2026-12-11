@@ -34,6 +34,8 @@ use yii\web\UploadedFile;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 
@@ -111,17 +113,32 @@ class ItemsController extends Controller
         $model = new Items();
 
         if ($model->load(Yii::$app->request->post())) {
+            $model->imageFile = UploadedFile::getInstance($model, 'imageFile');
+            $model->branch_id = User::findOne(Yii::$app->user->id)->branch_id;
+            $model->uid = Yii::$app->user->id;
 
-            $branchId = User::findOne(Yii::$app->user->id)->branch_id;
-            $model->branch_id = $branchId;
-            $model->uid =  Yii::$app->user->id;
-            $model->save(false);
-            return $this->redirect(['view', 'id' => $model->id]);
-        } else {
-            return $this->render('create', [
-                'model' => $model,
-            ]);
+            if ($model->validate()) {
+                $imagePath = $this->storeUploadedItemImage($model->imageFile, $model);
+                if ($imagePath !== false) {
+                    if ($imagePath !== null) {
+                        $model->image = $imagePath;
+                    }
+                    $saved = false;
+                    try {
+                        $saved = $model->save(false);
+                        if ($saved) {
+                            return $this->redirect(['view', 'id' => $model->id]);
+                        }
+                    } finally {
+                        if (!$saved) {
+                            $this->deleteStoredItemImage($imagePath);
+                        }
+                    }
+                }
+            }
         }
+
+        return $this->render('create', ['model' => $model]);
     }
     
     public function actionUpload()
@@ -130,34 +147,61 @@ class ItemsController extends Controller
         $session = Yii::$app->session;
         $previewRows = $session->get('item_upload_preview_rows', []);
         $importResults = $session->getFlash('item_upload_results', []);
+        $stagingToken = $session->get('item_upload_staging_token');
+        $this->removeExpiredItemUploadStaging();
 
         if (Yii::$app->request->isPost) {
             $submitAction = Yii::$app->request->post('submitAction');
 
             if ($submitAction === 'preview') {
+                $this->removeItemUploadStaging($stagingToken);
+                $session->remove('item_upload_preview_rows');
+                $session->remove('item_upload_staging_token');
+                $previewRows = [];
                 $model->excelFile = UploadedFile::getInstance($model, 'excelFile');
 
                 if ($model->validate(['excelFile']) && $model->excelFile) {
-                    $previewRows = $this->parseUploadRows($model->excelFile->tempName);
-                    $session->set('item_upload_preview_rows', $previewRows);
+                    $stagingToken = bin2hex(random_bytes(16));
+                    try {
+                        $previewRows = $this->parseUploadRows(
+                            $model->excelFile->tempName,
+                            $stagingToken,
+                            UploadedFile::getInstancesByName('imageFiles')
+                        );
+                        $session->set('item_upload_preview_rows', $previewRows);
+                        $session->set('item_upload_staging_token', $stagingToken);
 
-                    if (empty($previewRows)) {
-                        $session->setFlash('error', 'No valid item rows were found in the selected file.');
-                    } else {
-                        $session->setFlash('success', 'Preview generated. Review the rows below, then click Import Items.');
+                        if (empty($previewRows)) {
+                            $this->removeItemUploadStaging($stagingToken);
+                            $session->remove('item_upload_staging_token');
+                            $session->setFlash('error', 'No valid item rows were found in the selected file.');
+                        } else {
+                            $session->setFlash('success', 'Preview generated. Review the rows below, then click Import Items.');
+                        }
+                    } catch (\Throwable $exception) {
+                        $this->removeItemUploadStaging($stagingToken);
+                        $previewRows = [];
+                        Yii::error($exception, __METHOD__);
+                        $session->setFlash('error', 'The upload could not be previewed: ' . $exception->getMessage());
                     }
                 }
             }
 
             if ($submitAction === 'import') {
                 $previewRows = $session->get('item_upload_preview_rows', []);
+                $stagingToken = $session->get('item_upload_staging_token');
 
                 if (empty($previewRows)) {
                     $session->setFlash('error', 'Please preview a file before importing.');
                 } else {
-                    $importResults = $this->importPreviewRows($previewRows);
-                    $session->remove('item_upload_preview_rows');
-                    $previewRows = [];
+                    try {
+                        $importResults = $this->importPreviewRows($previewRows, $stagingToken);
+                    } finally {
+                        $this->removeItemUploadStaging($stagingToken);
+                        $session->remove('item_upload_preview_rows');
+                        $session->remove('item_upload_staging_token');
+                        $previewRows = [];
+                    }
                 }
             }
         }
@@ -189,6 +233,24 @@ class ItemsController extends Controller
         $sheet->freezePane('A2');
         $sheet->setAutoFilter('A1:' . $lastColumn . '1');
 
+        $example = $spreadsheet->createSheet();
+        $example->setTitle('Image Example');
+        $example->setCellValue('A1', 'Example only. This sheet is not imported; copy its example row to Items Upload and replace the image filename with your own.');
+        $example->mergeCells('A1:G1');
+        $example->getStyle('A1')->getAlignment()->setWrapText(true);
+        $example->getRowDimension(1)->setRowHeight(34);
+        $example->fromArray(['Item Name', 'Description', 'image', 'Brand', 'Buying Price', 'Selling Price', 'Quantity'], null, 'A3');
+        $example->fromArray(['Sample Lighting Item', 'Example product row', 'sample-product.jpg', 'Sample Brand', 10000, 15000, 1], null, 'A4');
+        $example->getStyle('A3:G3')->getFont()->setBold(true);
+        $example->getStyle('A3:G4')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+        foreach (range('A', 'G') as $column) {
+            $example->getColumnDimension($column)->setAutoSize(true);
+        }
+        $example->setCellValue('A6', 'Image upload: enter the image filename in column C and select the matching image file(s) on the Upload Items page. You can also insert a picture anchored to column C. Leave C blank to use the default No Image picture.');
+        $example->mergeCells('A6:G6');
+        $example->getStyle('A6')->getAlignment()->setWrapText(true);
+        $example->getRowDimension(6)->setRowHeight(42);
+
         ob_start();
         (new Xlsx($spreadsheet))->save('php://output');
         $content = ob_get_clean();
@@ -206,17 +268,21 @@ class ItemsController extends Controller
         return [
             'A' => ['label' => 'Item Name', 'database' => 'items.name', 'required' => 'Yes'],
             'B' => ['label' => 'Description', 'database' => 'items.description', 'required' => 'No'],
-            'C' => ['label' => 'Brand', 'database' => 'items.brand', 'required' => 'No'],
-            'D' => ['label' => 'Buying Price', 'database' => 'items.bprice', 'required' => 'Yes'],
-            'E' => ['label' => 'Selling Price', 'database' => 'items.sprice', 'required' => 'Yes'],
-            'F' => ['label' => 'Quantity', 'database' => 'quantity_total.quantity_t', 'required' => 'No'],
+            'C' => ['label' => 'image', 'database' => 'items.image (stored image path)', 'required' => 'No'],
+            'D' => ['label' => 'Brand', 'database' => 'items.brand', 'required' => 'No'],
+            'E' => ['label' => 'Buying Price', 'database' => 'items.bprice', 'required' => 'Yes'],
+            'F' => ['label' => 'Selling Price', 'database' => 'items.sprice', 'required' => 'Yes'],
+            'G' => ['label' => 'Quantity', 'database' => 'quantity_total.quantity_t', 'required' => 'No'],
         ];
     }
 
-    private function parseUploadRows($filePath)
+    private function parseUploadRows($filePath, $stagingToken, $imageFiles)
     {
         $spreadsheet = IOFactory::load($filePath);
-        $rows = $spreadsheet->getSheet(0)->toArray('', true, true, false);
+        $worksheet = $spreadsheet->getSheet(0);
+        $embeddedImages = $this->stageEmbeddedItemImages($worksheet, $stagingToken);
+        $uploadedImages = $this->stageUploadedItemImages($imageFiles, $stagingToken);
+        $rows = $worksheet->toArray('', true, false, false);
         array_shift($rows);
         $previewRows = [];
 
@@ -227,22 +293,34 @@ class ItemsController extends Controller
                 continue;
             }
 
+            $rowNumber = $index + 2;
+            $imageReference = trim((string) ($row[2] ?? ''));
+            $imageStageName = $embeddedImages[$rowNumber] ?? null;
+            if ($imageReference !== '') {
+                $imageKey = strtolower(basename(str_replace('\\', '/', $imageReference)));
+                $imageStageName = $uploadedImages[$imageKey] ?? $imageStageName;
+            }
+
             $previewRows[] = [
-                'row_number' => $index + 2,
+                'row_number' => $rowNumber,
                 'name' => trim((string) ($row[0] ?? '')),
                 'description' => trim((string) ($row[1] ?? '')),
-                'brand' => trim((string) ($row[2] ?? '')),
-                'bprice' => trim((string) ($row[3] ?? '')),
-                'sprice' => trim((string) ($row[4] ?? '')),
-                'quantity' => trim((string) ($row[5] ?? '')),
+                'image_reference' => $imageReference,
+                'image_stage_name' => $imageStageName,
+                'image_display' => $imageStageName ? ($imageReference ?: 'Embedded picture') : ($imageReference ? 'Missing file: ' . $imageReference : 'Default (No Image)'),
+                'brand' => trim((string) ($row[3] ?? '')),
+                'bprice' => trim((string) ($row[4] ?? '')),
+                'sprice' => trim((string) ($row[5] ?? '')),
+                'quantity' => trim((string) ($row[6] ?? '')),
                 'unit' => 'PCS',
             ];
         }
 
+        $spreadsheet->disconnectWorksheets();
         return $previewRows;
     }
 
-    private function importPreviewRows($previewRows)
+    private function importPreviewRows($previewRows, $stagingToken)
     {
         $branchId = User::findOne(Yii::$app->user->id)->branch_id;
         $userId = Yii::$app->user->id;
@@ -257,6 +335,12 @@ class ItemsController extends Controller
                 continue;
             }
 
+            if (!empty($previewRow['image_reference']) && empty($previewRow['image_stage_name'])) {
+                $results['error_count']++;
+                $results['rows'][] = $this->uploadResult($previewRow, $quantityValue, 'Failed', 'Image file "' . $previewRow['image_reference'] . '" was not found. Select the matching file or leave the image cell blank.');
+                continue;
+            }
+
             $item = new Items();
             $item->name = $previewRow['name'];
             $item->description = $previewRow['description'];
@@ -267,15 +351,29 @@ class ItemsController extends Controller
             $item->branch_id = $branchId;
             $item->uid = $userId;
 
+            $storedImagePath = null;
+            if (!empty($previewRow['image_stage_name'])) {
+                $stagedPath = $this->getItemStagingDirectory($stagingToken) . DIRECTORY_SEPARATOR . basename($previewRow['image_stage_name']);
+                $storedImagePath = $this->copyStagedItemImage($stagedPath);
+                if ($storedImagePath === false) {
+                    $results['error_count']++;
+                    $results['rows'][] = $this->uploadResult($previewRow, $quantityValue, 'Failed', 'The selected item image could not be saved. Please preview the spreadsheet again.');
+                    continue;
+                }
+                $item->image = $storedImagePath;
+            }
+
             if (!$item->validate()) {
+                $this->deleteStoredItemImage($storedImagePath);
                 $results['error_count']++;
                 $results['rows'][] = $this->uploadResult($previewRow, $quantityValue, 'Failed', implode('; ', $this->flattenErrors($item->getErrors())));
                 continue;
             }
 
-            $transaction = Yii::$app->db->beginTransaction();
+            $transaction = null;
 
             try {
+                $transaction = Yii::$app->db->beginTransaction();
                 if (!$item->save(false)) {
                     throw new \RuntimeException('The item could not be saved.');
                 }
@@ -307,7 +405,10 @@ class ItemsController extends Controller
                     : 'Item and opening quantity uploaded successfully.';
                 $results['rows'][] = $this->uploadResult($previewRow, $quantityValue, 'Imported', $message);
             } catch (\Throwable $exception) {
-                $transaction->rollBack();
+                if ($transaction && $transaction->isActive) {
+                    $transaction->rollBack();
+                }
+                $this->deleteStoredItemImage($storedImagePath);
                 $results['error_count']++;
                 $results['rows'][] = $this->uploadResult($previewRow, $quantityValue, 'Failed', $exception->getMessage());
             }
@@ -328,6 +429,7 @@ class ItemsController extends Controller
         return [
             'row_number' => $previewRow['row_number'],
             'name' => $previewRow['name'],
+            'image' => $previewRow['image_display'] ?? 'Default (No Image)',
             'quantity' => $quantity,
             'status' => $status,
             'message' => $message,
@@ -344,6 +446,243 @@ class ItemsController extends Controller
         }
         return $messages;
     }
+
+    private function storeUploadedItemImage($uploadedFile, $model)
+    {
+        if (!$uploadedFile) {
+            return null;
+        }
+
+        $imageInfo = @getimagesize($uploadedFile->tempName);
+        $extension = $imageInfo ? $this->imageExtensionForMime($imageInfo['mime']) : null;
+        if (!$extension || $uploadedFile->size > 5 * 1024 * 1024) {
+            $model->addError('imageFile', 'Choose a valid PNG, JPG, GIF, or WebP image under 5 MB.');
+            return false;
+        }
+
+        $directory = Yii::getAlias('@webroot/uploads/items');
+        FileHelper::createDirectory($directory, 0775, true);
+        $filename = $this->saveOptimizedItemImage($uploadedFile->tempName, $directory);
+        if ($filename === false) {
+            $model->addError('imageFile', 'The item image could not be saved.');
+            return false;
+        }
+
+        return 'uploads/items/' . $filename;
+    }
+
+    private function imageExtensionForMime($mime)
+    {
+        $extensions = [
+            'image/png' => 'png',
+            'image/jpeg' => 'jpg',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+
+        return $extensions[$mime] ?? null;
+    }
+
+    private function getItemStagingDirectory($token)
+    {
+        if (!is_string($token) || !preg_match('/^[a-f0-9]{32}$/', $token)) {
+            throw new \InvalidArgumentException('The image upload session expired. Please preview the spreadsheet again.');
+        }
+
+        return Yii::getAlias('@runtime/item-upload-staging/' . $token);
+    }
+
+    private function stageUploadedItemImages($uploadedFiles, $token)
+    {
+        $images = [];
+        foreach ($uploadedFiles as $uploadedFile) {
+            $key = strtolower(basename(str_replace('\\', '/', $uploadedFile->name)));
+            if ($key === '' || isset($images[$key])) {
+                throw new \InvalidArgumentException('Selected image files must have unique filenames.');
+            }
+            if ($uploadedFile->error !== UPLOAD_ERR_OK) {
+                throw new \InvalidArgumentException('One of the selected item images did not upload successfully.');
+            }
+
+            $images[$key] = $this->stageItemImageFile($uploadedFile->tempName, $token);
+        }
+
+        return $images;
+    }
+
+    private function stageEmbeddedItemImages($worksheet, $token)
+    {
+        $images = [];
+        foreach ($worksheet->getDrawingCollection() as $drawing) {
+            [$column, $row] = Coordinate::coordinateFromString($drawing->getCoordinates());
+            if (strtoupper($column) !== 'C' || isset($images[(int) $row])) {
+                continue;
+            }
+
+            if ($drawing instanceof MemoryDrawing) {
+                $renderingFunction = $drawing->getRenderingFunction();
+                $extension = $this->imageExtensionForMime($drawing->getMimeType());
+                if (!$extension || !function_exists($renderingFunction)) {
+                    throw new \InvalidArgumentException('An embedded image in column C uses an unsupported image format.');
+                }
+                $directory = $this->getItemStagingDirectory($token);
+                FileHelper::createDirectory($directory, 0775, true);
+                $sourcePath = $directory . DIRECTORY_SEPARATOR . bin2hex(random_bytes(16)) . '.' . $extension;
+                call_user_func($renderingFunction, $drawing->getImageResource(), $sourcePath);
+                $filename = $this->saveOptimizedItemImage($sourcePath, $directory);
+                @unlink($sourcePath);
+                if ($filename === false) {
+                    throw new \RuntimeException('An embedded item image could not be saved.');
+                }
+                $images[(int) $row] = $filename;
+                continue;
+            }
+
+            if ($drawing instanceof Drawing) {
+                $images[(int) $row] = $this->stageItemImageFile($drawing->getPath(), $token);
+            }
+        }
+
+        return $images;
+    }
+
+    private function stageItemImageFile($sourcePath, $token)
+    {
+        $directory = $this->getItemStagingDirectory($token);
+        FileHelper::createDirectory($directory, 0775, true);
+        $filename = $this->saveOptimizedItemImage($sourcePath, $directory);
+        if ($filename === false) {
+            throw new \RuntimeException('An item image could not be copied into the upload preview.');
+        }
+
+        return $filename;
+    }
+
+    private function saveOptimizedItemImage($sourcePath, $directory)
+    {
+        $imageInfo = @getimagesize($sourcePath);
+        $sourceExtension = $imageInfo ? $this->imageExtensionForMime($imageInfo['mime']) : null;
+        if (!$sourceExtension || @filesize($sourcePath) > 5 * 1024 * 1024) {
+            throw new \InvalidArgumentException('Item images must be valid PNG, JPG, GIF, or WebP files under 5 MB.');
+        }
+
+        FileHelper::createDirectory($directory, 0775, true);
+        $mime = $imageInfo['mime'];
+        if (($imageInfo[0] * $imageInfo[1]) > 20000000) {
+            $originalFilename = bin2hex(random_bytes(16)) . '.' . $sourceExtension;
+            return @copy($sourcePath, $directory . DIRECTORY_SEPARATOR . $originalFilename) ? $originalFilename : false;
+        }
+        $outputMime = $mime === 'image/gif' ? 'image/png' : $mime;
+        if ($outputMime === 'image/webp' && !function_exists('imagewebp')) {
+            $outputMime = 'image/png';
+        }
+        $outputExtension = $this->imageExtensionForMime($outputMime);
+        $filename = bin2hex(random_bytes(16)) . '.' . $outputExtension;
+        $destination = $directory . DIRECTORY_SEPARATOR . $filename;
+
+        if (!function_exists('imagecreatefromstring')) {
+            $originalFilename = bin2hex(random_bytes(16)) . '.' . $sourceExtension;
+            return @copy($sourcePath, $directory . DIRECTORY_SEPARATOR . $originalFilename) ? $originalFilename : false;
+        }
+
+        $contents = @file_get_contents($sourcePath);
+        $source = $contents === false ? false : @imagecreatefromstring($contents);
+        if (!$source) {
+            $originalFilename = bin2hex(random_bytes(16)) . '.' . $sourceExtension;
+            return @copy($sourcePath, $directory . DIRECTORY_SEPARATOR . $originalFilename) ? $originalFilename : false;
+        }
+
+        $sourceWidth = imagesx($source);
+        $sourceHeight = imagesy($source);
+        $scale = min(1, 1200 / max($sourceWidth, $sourceHeight));
+        $width = max(1, (int) round($sourceWidth * $scale));
+        $height = max(1, (int) round($sourceHeight * $scale));
+        $target = imagecreatetruecolor($width, $height);
+        if (in_array($mime, ['image/png', 'image/gif', 'image/webp'], true)) {
+            imagealphablending($target, false);
+            imagesavealpha($target, true);
+            imagefill($target, 0, 0, imagecolorallocatealpha($target, 0, 0, 0, 127));
+        }
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $width, $height, $sourceWidth, $sourceHeight);
+
+        switch ($outputMime) {
+            case 'image/jpeg':
+                $saved = imagejpeg($target, $destination, 82);
+                break;
+            case 'image/webp':
+                $saved = imagewebp($target, $destination, 82);
+                break;
+            default:
+                $saved = imagepng($target, $destination, 6);
+                break;
+        }
+        imagedestroy($target);
+        imagedestroy($source);
+
+        if (!$saved) {
+            @unlink($destination);
+            return false;
+        }
+
+        return $filename;
+    }
+
+    private function copyStagedItemImage($stagedPath)
+    {
+        if (!is_file($stagedPath)) {
+            return false;
+        }
+
+        $imageInfo = @getimagesize($stagedPath);
+        $extension = $imageInfo ? $this->imageExtensionForMime($imageInfo['mime']) : null;
+        if (!$extension || @filesize($stagedPath) > 5 * 1024 * 1024) {
+            return false;
+        }
+
+        $directory = Yii::getAlias('@webroot/uploads/items');
+        FileHelper::createDirectory($directory, 0775, true);
+        $filename = bin2hex(random_bytes(16)) . '.' . $extension;
+        if (!@copy($stagedPath, $directory . DIRECTORY_SEPARATOR . $filename)) {
+            return false;
+        }
+
+        return 'uploads/items/' . $filename;
+    }
+
+    private function deleteStoredItemImage($relativePath)
+    {
+        if (is_string($relativePath) && strpos($relativePath, 'uploads/items/') === 0) {
+            $path = Yii::getAlias('@webroot/' . $relativePath);
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
+    }
+
+    private function removeItemUploadStaging($token)
+    {
+        if (is_string($token) && preg_match('/^[a-f0-9]{32}$/', $token)) {
+            $directory = Yii::getAlias('@runtime/item-upload-staging/' . $token);
+            if (is_dir($directory)) {
+                FileHelper::removeDirectory($directory);
+            }
+        }
+    }
+
+    private function removeExpiredItemUploadStaging()
+    {
+        $directory = Yii::getAlias('@runtime/item-upload-staging');
+        if (!is_dir($directory)) {
+            return;
+        }
+
+        $expireBefore = time() - 24 * 60 * 60;
+        foreach (glob($directory . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) as $stagingDirectory) {
+            if (@filemtime($stagingDirectory) < $expireBefore) {
+                FileHelper::removeDirectory($stagingDirectory);
+            }
+        }
+    }
     
 
     /**
@@ -356,13 +695,30 @@ class ItemsController extends Controller
     {
         $model = $this->findModel($id);
 
-        if ($model->load(Yii::$app->request->post()) && $model->save()) {
-            return $this->redirect(['view', 'id' => $model->id]);
-        } else {
-            return $this->render('update', [
-                'model' => $model,
-            ]);
+        if ($model->load(Yii::$app->request->post())) {
+            $model->imageFile = UploadedFile::getInstance($model, 'imageFile');
+            if ($model->validate()) {
+                $imagePath = $this->storeUploadedItemImage($model->imageFile, $model);
+                if ($imagePath !== false) {
+                    if ($imagePath !== null) {
+                        $model->image = $imagePath;
+                    }
+                    $saved = false;
+                    try {
+                        $saved = $model->save(false);
+                        if ($saved) {
+                            return $this->redirect(['view', 'id' => $model->id]);
+                        }
+                    } finally {
+                        if (!$saved) {
+                            $this->deleteStoredItemImage($imagePath);
+                        }
+                    }
+                }
+            }
         }
+
+        return $this->render('update', ['model' => $model]);
     }
 
     public function actionRemove($id)
@@ -1187,7 +1543,7 @@ class ItemsController extends Controller
 
         $user = Yii::$app->user->identity;
         $query = (new \yii\db\Query())
-            ->select(['id' => 'i.id', 'text' => 'i.name'])
+            ->select(['id' => 'i.id', 'text' => 'i.name', 'image' => 'i.image'])
             ->from(['i' => 'items'])
             ->innerJoin(['qt' => 'quantity_total'], 'qt.item_id = i.id')
             ->where(['>', 'qt.quantity_t', 0])
@@ -1200,7 +1556,20 @@ class ItemsController extends Controller
         $pageSize = $q === '' ? 5 : 20;
         $rows = $query->offset(($page - 1) * $pageSize)->limit($pageSize + 1)->all();
         $more = count($rows) > $pageSize;
-        return ['results' => array_slice($rows, 0, $pageSize), 'more' => $more];
+        $results = array_slice($rows, 0, $pageSize);
+        $baseUrl = rtrim(Yii::$app->request->baseUrl, '/');
+        foreach ($results as &$row) {
+            $relativePath = is_string($row['image']) ? ltrim($row['image'], '/') : '';
+            $validItemImage = preg_match('~^uploads/items/[a-f0-9]+\.(?:png|jpe?g|gif|webp)$~i', $relativePath)
+                && is_file(Yii::getAlias('@webroot/' . $relativePath));
+            if (!$validItemImage) {
+                $relativePath = 'images/no-image.svg';
+            }
+            $row['image'] = $baseUrl . '/' . $relativePath;
+        }
+        unset($row);
+
+        return ['results' => $results, 'more' => $more];
     }
 
     public function actionSearchSaleCustomers($q = '', $page = 1)
@@ -1469,7 +1838,7 @@ $dataProvider = new SqlDataProvider([
 
         $receiptItemsQuery = (new \yii\db\Query())
         ->select([
-            'T.id', 'I.name', 'T.price',
+            'T.id', 'I.name', 'I.image', 'T.price',
             'T.quantity', 'I.supplier', 'I.vat',
             'I.unit', 'T.ts_time'
         ])

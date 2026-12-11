@@ -78,8 +78,9 @@ $autoFilledColumns = [
                         </tbody>
                     </table>
 
-                    <p><strong>Example order:</strong> Name, Description, Brand, Buying Price, Selling Price, Quantity.</p>
-                    <p><strong>Quantity is optional.</strong> If supplied in column F, it must be a non-negative whole number and will be saved as the item's opening stock.</p>
+                    <p><strong>Column order:</strong> Item Name, Description, image, Brand, Buying Price, Selling Price, Quantity.</p>
+                    <p><strong>Image is optional.</strong> Put an image filename in column C and select the matching image file(s) below, or insert a picture anchored in column C. Accepted formats are PNG, JPG, GIF, and WebP (up to 5 MB each). Leave column C blank to show the default No Image picture.</p>
+                    <p><strong>Quantity is optional.</strong> If supplied in column G, it must be a non-negative whole number and will be saved as the item's opening stock.</p>
 
                     <?php $form = ActiveForm::begin([
                         'options' => ['enctype' => 'multipart/form-data']
@@ -87,6 +88,11 @@ $autoFilledColumns = [
 
                     <?= Html::hiddenInput('submitAction', 'preview') ?>
                     <?= $form->field($model, 'excelFile')->fileInput(['accept' => '.xls,.xlsx,.csv']) ?>
+                    <div class="form-group">
+                        <?= Html::label('Item image files (optional)', 'item-image-files') ?>
+                        <?= Html::fileInput('imageFiles[]', null, ['id' => 'item-image-files', 'accept' => 'image/png,image/jpeg,image/gif,image/webp', 'multiple' => true, 'class' => 'form-control']) ?>
+                        <p class="help-block">Choose all image files referenced by column C in the spreadsheet.</p>
+                    </div>
 
                     <div class="form-group">
                         <?= Html::submitButton('Preview File', ['class' => 'btn btn-primary']) ?>
@@ -115,6 +121,7 @@ $autoFilledColumns = [
                                 <th>Sheet Row</th>
                                 <th>Name</th>
                                 <th>Description</th>
+                                <th>Image</th>
                                 <th>Brand</th>
                                 <th>Buying Price</th>
                                 <th>Selling Price</th>
@@ -128,6 +135,7 @@ $autoFilledColumns = [
                                     <td><?= Html::encode($row['row_number']) ?></td>
                                     <td><?= Html::encode($row['name']) ?></td>
                                     <td><?= Html::encode($row['description']) ?></td>
+                                    <td><?= Html::encode($row['image_display']) ?></td>
                                     <td><?= Html::encode($row['brand']) ?></td>
                                     <td><?= Html::encode($row['bprice']) ?></td>
                                     <td><?= Html::encode($row['sprice']) ?></td>
@@ -163,6 +171,7 @@ $autoFilledColumns = [
                             <tr>
                                 <th>Sheet Row</th>
                                 <th>Item</th>
+                                <th>Image</th>
                                 <th>Quantity</th>
                                 <th>Status</th>
                                 <th>Details</th>
@@ -173,6 +182,7 @@ $autoFilledColumns = [
                                 <tr class="<?= $row['status'] === 'Failed' ? 'error' : 'success' ?>">
                                     <td><?= Html::encode($row['row_number']) ?></td>
                                     <td><?= Html::encode($row['name']) ?></td>
+                                    <td><?= Html::encode($row['image']) ?></td>
                                     <td><?= Html::encode($row['quantity'] === '' ? 'Not supplied' : $row['quantity']) ?></td>
                                     <td><?= Html::encode($row['status']) ?></td>
                                     <td><?= Html::encode($row['message']) ?></td>

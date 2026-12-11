@@ -17,6 +17,7 @@ use Yii;
  * @property string $unit
  * @property string $supplier
  * @property string $sphone
+ * @property string|null $image
  * @property int $branch_id
  *
  * @property Branch $branch
@@ -29,6 +30,7 @@ class Items extends \yii\db\ActiveRecord
 {
     public $quantity;
     public $excelFile;
+    public $imageFile;
     /**
      * {@inheritdoc}
      */
@@ -54,9 +56,10 @@ class Items extends \yii\db\ActiveRecord
             [['description'], 'string'],
             [['brand'], 'string'],
             [['excelFile'], 'file', 'skipOnEmpty' => true, 'extensions' => ['xls', 'xlsx', 'csv']],
+            [['imageFile'], 'file', 'skipOnEmpty' => true, 'extensions' => ['png', 'jpg', 'jpeg', 'gif', 'webp'], 'maxSize' => 5 * 1024 * 1024],
             [['bprice', 'sprice'], 'number'],
             [['uid', 'branch_id'], 'integer'],
-            [['name', 'supplier', 'sphone'], 'string', 'max' => 255],
+            [['name', 'supplier', 'sphone', 'image'], 'string', 'max' => 255],
             [['vat'], 'string', 'max' => 3],
             [['unit'], 'string', 'max' => 40],
             [['branch_id'], 'exist', 'skipOnError' => true, 'targetClass' => Branch::className(), 'targetAttribute' => ['branch_id' => 'id']],
@@ -81,8 +84,16 @@ class Items extends \yii\db\ActiveRecord
             'unit' => 'Unit',
             'supplier' => 'Supplier',
             'sphone' => 'Sphone',
+            'image' => 'Image',
+            'imageFile' => 'Item Image',
             'branch_id' => 'Branch ID',
         ];
+    }
+
+    public function getImageUrl()
+    {
+        $path = $this->image ? ltrim($this->image, '/') : 'images/no-image.svg';
+        return Yii::$app->request->baseUrl . '/' . $path;
     }
 
     /**

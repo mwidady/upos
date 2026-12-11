@@ -36,6 +36,7 @@ add('shared_dirs', [
     'runtime',
     'web/assets',
     'web/uploads/stations',
+    'web/uploads/items',
 ]);
 
 // Writable directories
@@ -43,6 +44,7 @@ add('writable_dirs', [
     'runtime',
     'web/assets',
     'web/uploads/stations',
+    'web/uploads/items',
 ]);
 
 // Composer

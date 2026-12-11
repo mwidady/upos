@@ -13,6 +13,11 @@ $config = [
         ]
     ],
     'controllerNamespace' => 'app\commands',
+    'controllerMap' => [
+        'serve' => [
+            'class' => 'app\commands\ServeController',
+        ],
+    ],
     'components' => [
         'cache' => [
             'class' => 'yii\caching\FileCache',

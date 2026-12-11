@@ -19,6 +19,11 @@ $this->params['breadcrumbs'][] = $this->title;
     <?= DetailView::widget([
         'model' => $model,
         'attributes' => [
+            [
+                'attribute' => 'image',
+                'format' => 'raw',
+                'value' => Html::img($model->imageUrl, ['alt' => $model->name, 'width' => 450, 'height' => 150, 'style' => 'width:450px;height:150px;max-width:100%;object-fit:contain']),
+            ],
             //'id',
             'name',
             'description',
