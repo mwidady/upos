@@ -8,7 +8,6 @@
 /bower_components/
 
 
-/config/db.php
 /config/db-local.php
 /config/params-local.php
 /config/main-local.php
