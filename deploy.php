@@ -62,10 +62,19 @@ task('deploy:vendors', function () {
     run('cd {{release_path}} && rm -rf vendor && composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress');
 });
 
-// Yii commands
+//
+//Yii commands
 task('deploy:yii', function () {
     run('cd {{release_path}} && {{bin/php}} yii cache/flush-all');
 });
+
+// task('deploy:yii', function () {
+//     run(
+//         'cd {{release_path}} && ' .
+//         'TERM=xterm php yii cache/flush-all --interactive=0',
+//         ['timeout' => 300]
+//     );
+// });
 
 // After deployment
 after('deploy:vendors', 'deploy:yii');

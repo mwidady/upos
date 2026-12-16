@@ -20,7 +20,7 @@ class AppAssetLogin extends AssetBundle
     public $baseUrl = '@web';
     public $css = [
         'css/login/style-main.css',
-        'css/login/branded-login.css',
+        'css/login/branded-login.css?v=20261216-3',
     ];
     public $js = [
          //  'js/jquery.min.js',

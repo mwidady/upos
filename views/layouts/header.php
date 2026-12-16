@@ -82,19 +82,6 @@ use kartik\sidenav\SideNav;
                 'active' => ($curentpage == 'invoices/index')
             ],
             [
-                'url' => Url::toRoute('/payment-transactions/index'),
-                'label' => 'Payments',
-                'icon' => 'list',
-                'visible' => Yii::$app->user->can('Manage Transaction'),
-                'active' => ($curentpage == 'payment-transactions/index')
-            ],
-            [
-                'label' => 'Transactions',
-                'icon' => 'list',
-                'url' => Url::toRoute('/transactions/index'),
-                'active' => ($curentpage == 'transactions/index')
-            ],
-            [
                 'url' => Url::toRoute('/items/index'),
                 'label' => 'Items',
                 'icon' => 'list',
@@ -117,6 +104,13 @@ use kartik\sidenav\SideNav;
                     ['label' => 'Add Quantity', 'icon' => 'list', 'url' => Url::toRoute('/quantity/create'),'active' => ($curentpage == 'quantity/create')],
                 ],
             ],
+            
+            [
+                'label' => 'Debit',
+                'icon' => 'warning-sign',
+                'url' => Url::toRoute(['/invoices/index', 'InvoicesSearch[status]' => 'NOT PAID']),
+                'active' => ($curentpage == 'invoices/index' && (Yii::$app->request->get('InvoicesSearch')['status'] ?? '') == 'NOT PAID')
+            ],
             [
                 'label' => 'Reports',
                 'icon' => 'list',
@@ -129,6 +123,19 @@ use kartik\sidenav\SideNav;
                     'quantity/index',
                 ]),
                 'items' => [
+                    [
+                        'label' => 'Transactions',
+                        'icon' => 'list',
+                        'url' => Url::toRoute('/transactions/index'),
+                        'active' => ($curentpage == 'transactions/index')
+                    ],
+                    [
+                        'url' => Url::toRoute('/payment-transactions/index'),
+                        'label' => 'Payments',
+                        'icon' => 'list',
+                        'visible' => Yii::$app->user->can('Manage Transaction'),
+                        'active' => ($curentpage == 'payment-transactions/index')
+                    ],
                     [
                         'label' => 'Stock Registered',
                         'icon' => 'list',
@@ -152,25 +159,18 @@ use kartik\sidenav\SideNav;
                     ],
                 ],
             ],
-           
-            [
-                'url' => Url::toRoute('/customers/index'),
-                'label' => 'Customers',
-                'icon' => 'th',
-                'visible' => Yii::$app->user->can('Manage Customer'),
-                'active' => ($curentpage == 'customers/index')
-            ],
-            [
-                'label' => 'Debit',
-                'icon' => 'warning-sign',
-                'url' => Url::toRoute(['/invoices/index', 'InvoicesSearch[status]' => 'NOT PAID']),
-                'active' => ($curentpage == 'invoices/index' && (Yii::$app->request->get('InvoicesSearch')['status'] ?? '') == 'NOT PAID')
-            ],
             [
                 'label' => 'Settings <span class="pull-right badge btn-danger">7</span>',
                 'icon' => 'edit',
                 'items' => [
                     ['label' => 'Users', 'icon' => 'list', 'url' => Url::toRoute('/user/index'),'active' => ($curentpage == 'user/index'),'visible' => Yii::$app->user->can('Manage User')],
+                    [
+                        'url' => Url::toRoute('/customers/index'),
+                        'label' => 'Customers',
+                        'icon' => 'th',
+                        'visible' => Yii::$app->user->can('Manage Customer'),
+                        'active' => ($curentpage == 'customers/index')
+                    ],
                     ['label' => 'Branches', 'icon' => 'list', 'url' => Url::toRoute('/branch/index'),'active' => ($curentpage == 'branch/index'),'visible' => Yii::$app->user->can('Manage Branch')],
                     ['label' => 'Stations', 'icon' => 'list', 'url' => Url::toRoute('/stations/index'),'active' => ($curentpage == 'stations/index'),'visible' => Yii::$app->user->can('Manage Station')],
                     ['label' => 'Expense Types', 'icon' => 'list', 'url' => Url::toRoute('/expense-types/index'),'active' => ($controlerName == 'expense-types'),'visible' => Yii::$app->user->can('Manage Expenditure')],

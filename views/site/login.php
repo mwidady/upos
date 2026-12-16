@@ -25,10 +25,8 @@ $this->title = 'Sign in | LYIORA POS';
             <span class="login-brand-caption">A brighter way to do business.</span>
         </section>
 
-        <section class="login-panel" aria-labelledby="login-heading">
+        <section class="login-panel" aria-label="Sign in">
             <div class="login-heading">
-                <span class="login-eyebrow">SECURE ACCESS</span>
-                <h2 id="login-heading">Welcome back</h2>
                 <p>Sign in to continue to your workspace.</p>
             </div>
 
