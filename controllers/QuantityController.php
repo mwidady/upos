@@ -91,13 +91,20 @@ class QuantityController extends Controller
     {
         $search = Yii::$app->request->get('stock_q', '');
         $search = is_string($search) ? trim($search) : '';
+        $search = preg_replace('/[\\s\\x{00A0}\\x{200B}\\x{FEFF}]+/u', ' ', $search) ?? '';
         $query = (new \yii\db\Query())
             ->select(['I.id', 'I.name', 'I.bprice', 'I.sprice', 'I.vat', 'Q.quantity_t', 'Q.last_update'])
             ->from(['I' => 'items'])
             ->leftJoin(['Q' => 'quantity_total'], 'I.id = Q.item_id');
         \app\components\BranchAccess::apply($query, 'I.branch_id', $branchId);
         if ($search !== '') {
-            $query->andWhere(['like', 'I.name', $search]);
+            foreach (preg_split('/\\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                $query->andWhere([
+                    'like',
+                    new \yii\db\Expression('LOWER(I.name)'),
+                    mb_strtolower($word, 'UTF-8'),
+                ]);
+            }
         }
         $query->orderBy(['Q.quantity_t' => SORT_DESC, 'I.name' => SORT_ASC, 'I.id' => SORT_ASC]);
         return new ActiveDataProvider([

@@ -25,10 +25,19 @@ class QuantitySearch extends Quantity
         return [
             [['id', 'item_id', 'user_id', 'quantity', 'branch_id'], 'integer'],
             [['quantity'], 'integer', 'min' => 0],
-            [['from_date', 'to_date'], 'date', 'format' => 'php:Y-m-d', 'skipOnEmpty' => true],
+            [['from_date', 'to_date'], 'validateReportDate', 'skipOnEmpty' => true],
             [['item_name', 'added_by'], 'string', 'max' => 255],
             [['q_date'], 'safe'],
         ];
+    }
+
+    public function validateReportDate($attribute)
+    {
+        $value = $this->$attribute;
+        if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts)
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            $this->addError($attribute, 'Enter a valid date in YYYY-MM-DD format.');
+        }
     }
 
     public function attributeLabels()
@@ -87,11 +96,12 @@ class QuantitySearch extends Quantity
         ]);
 
         $this->load($params);
-        $invalidDateRange = $this->from_date && $this->to_date && $this->from_date > $this->to_date;
-        if (!$this->validate() || $invalidDateRange) {
-            if ($invalidDateRange) {
-                $this->addError('to_date', 'The end date must be on or after the start date.');
-            }
+        if (!$this->validate()) {
+            $query->andWhere('0=1');
+            return $dataProvider;
+        }
+        if ($this->from_date && $this->to_date && $this->from_date > $this->to_date) {
+            $this->addError('to_date', 'The end date must be on or after the start date.');
             $query->andWhere('0=1');
             return $dataProvider;
         }
