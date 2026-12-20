@@ -11,7 +11,7 @@ use app\models\Quantity;
 use yii\helpers\ArrayHelper;
 use yii\filters\VerbFilter;
 use app\models\QuantityTotal;
-use yii\data\SqlDataProvider;
+use yii\data\ActiveDataProvider;
 use app\models\QuantitySearch;
 use yii\filters\AccessControl;
 use yii\web\NotFoundHttpException;
@@ -87,32 +87,32 @@ class QuantityController extends Controller
      * If creation is successful, the browser will be redirected to the 'view' page.
      * @return mixed
      */
+    private function stockProvider($branchId)
+    {
+        $search = Yii::$app->request->get('stock_q', '');
+        $search = is_string($search) ? trim($search) : '';
+        $query = (new \yii\db\Query())
+            ->select(['I.id', 'I.name', 'I.bprice', 'I.sprice', 'I.vat', 'Q.quantity_t', 'Q.last_update'])
+            ->from(['I' => 'items'])
+            ->leftJoin(['Q' => 'quantity_total'], 'I.id = Q.item_id');
+        \app\components\BranchAccess::apply($query, 'I.branch_id', $branchId);
+        if ($search !== '') {
+            $query->andWhere(['like', 'I.name', $search]);
+        }
+        $query->orderBy(['Q.quantity_t' => SORT_DESC, 'I.name' => SORT_ASC, 'I.id' => SORT_ASC]);
+        return new ActiveDataProvider([
+            'query' => $query,
+            'key' => 'id',
+            'sort' => false,
+            'pagination' => ['pageSize' => 20],
+        ]);
+    }
+
     public function actionCreate()
     {
         $branchId = User::findOne(Yii::$app->user->id)->branch_id;
 
-        $connection = \Yii::$app->db;
-        $params = [];
-        $branchScope = \app\components\BranchAccess::sqlCondition('I.branch_id', $branchId, $params);
-        $sql = "SELECT I.name,Q.quantity_t,Q.last_update 
-        FROM items I
-        LEFT JOIN quantity_total Q 
-        ON I.id = Q.item_id 
-        WHERE {$branchScope}
-        ORDER BY quantity_t DESC";
-        $modelt = $connection->createCommand($sql, $params);
-        $provider_quantitya= $modelt->queryAll();
-
-        $count = sizeof($provider_quantitya);
-
-        $dataProvider = new SqlDataProvider([
-            'sql' => $sql,
-            'params' => $params,
-            'totalCount' => $count,
-            'pagination' => [
-                'pageSize' => 20,
-            ],
-        ]);
+        $dataProvider = $this->stockProvider($branchId);
 
         $model = new Quantity();
         $modelTotal = new QuantityTotal();
@@ -154,28 +154,7 @@ class QuantityController extends Controller
     }
     public function actionStock(){
         $branchId = User::findOne(Yii::$app->user->id)->branch_id;
-        $connection = \Yii::$app->db;
-        $params = [];
-        $branchScope = \app\components\BranchAccess::sqlCondition('I.branch_id', $branchId, $params);
-        $sql ="SELECT I.name,I.bprice,I.sprice,I.vat,Q.quantity_t 
-        FROM items I LEFT JOIN quantity_total Q 
-        ON I.id = Q.item_id 
-        WHERE {$branchScope}
-        ORDER BY Q.quantity_t DESC";
-        $modeli = $connection->createCommand($sql, $params);
-        $provider_itemsa= $modeli->queryAll();
-
-        $count = sizeof($provider_itemsa);
-
-
-        $dataProvider = new SqlDataProvider([
-            'sql' => $sql,
-            'params' => $params,
-            'totalCount' => $count,
-            'pagination' => [
-                'pageSize' => 20,
-            ],
-        ]);
+        $dataProvider = $this->stockProvider($branchId);
         return $this->render('stock',[
             'provider_items' => $dataProvider->getModels(),'provider' => $dataProvider
             ,]);

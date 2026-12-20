@@ -1539,17 +1539,30 @@ class ItemsController extends Controller
     public function actionSearchSaleItems($q = '', $page = 1)
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        if (!is_string($q)) {
+            return ['results' => [], 'more' => false];
+        }
         $q = trim($q);
+        if ($q !== '' && mb_strlen($q, 'UTF-8') < 3) {
+            return ['results' => [], 'more' => false];
+        }
 
         $user = Yii::$app->user->identity;
         $query = (new \yii\db\Query())
-            ->select(['id' => 'i.id', 'text' => 'i.name', 'image' => 'i.image'])
+            ->select(['id' => 'i.id', 'text' => 'i.name', 'image' => 'i.image',
+                'stock' => new \yii\db\Expression('COALESCE(qt.quantity_t, 0)')])
             ->from(['i' => 'items'])
-            ->innerJoin(['qt' => 'quantity_total'], 'qt.item_id = i.id')
-            ->where(['>', 'qt.quantity_t', 0])
+            ->leftJoin(['qt' => 'quantity_total'], 'qt.item_id = i.id')
             ->orderBy(['i.name' => SORT_ASC]);
         if ($q !== '') {
-            $query->andWhere('i.name LIKE :query', [':query' => $q . '%']);
+            $condition = ['or',
+                ['like', new \yii\db\Expression('LOWER(i.name)'), mb_strtolower($q, 'UTF-8')],
+            ];
+            $itemSchema = Yii::$app->db->schema->getTableSchema('items');
+            if ($itemSchema !== null && isset($itemSchema->columns['barcode'])) {
+                $condition[] = ['i.barcode' => $q];
+            }
+            $query->andWhere($condition);
         }
         BranchAccess::apply($query, 'i.branch_id', $user->branch_id);
         $page = max(1, min((int) $page, 1000));
@@ -1559,6 +1572,10 @@ class ItemsController extends Controller
         $results = array_slice($rows, 0, $pageSize);
         $baseUrl = rtrim(Yii::$app->request->baseUrl, '/');
         foreach ($results as &$row) {
+            $row['disabled'] = (float) $row['stock'] <= 0;
+            if ($row['disabled']) {
+                $row['text'] .= ' (Out of stock)';
+            }
             $relativePath = is_string($row['image']) ? ltrim($row['image'], '/') : '';
             $validItemImage = preg_match('~^uploads/items/[a-f0-9]+\.(?:png|jpe?g|gif|webp)$~i', $relativePath)
                 && is_file(Yii::getAlias('@webroot/' . $relativePath));
@@ -1570,6 +1587,27 @@ class ItemsController extends Controller
         unset($row);
 
         return ['results' => $results, 'more' => $more];
+    }
+
+    public function actionScanBarcode($code = '')
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $itemSchema = Yii::$app->db->schema->getTableSchema('items');
+        if ($itemSchema === null || !isset($itemSchema->columns['barcode'])) {
+            return ['error' => 'Barcode support is not installed. Run the database migration first.'];
+        }
+        if (!is_string($code) || trim($code) === '' || strlen(trim($code)) > 40) {
+            return ['error' => 'Enter a valid barcode.'];
+        }
+        $query = (new \yii\db\Query())
+            ->select(['id' => 'i.id', 'text' => 'i.name', 'quantity' => 'qt.quantity_t'])
+            ->from(['i' => 'items'])
+            ->innerJoin(['qt' => 'quantity_total'], 'qt.item_id = i.id')
+            ->where(['i.barcode' => trim($code)])
+            ->andWhere(['>', 'qt.quantity_t', 0]);
+        BranchAccess::apply($query, 'i.branch_id', Yii::$app->user->identity->branch_id);
+        $item = $query->one();
+        return $item ?: ['error' => 'Barcode not found or item is out of stock in this branch.'];
     }
 
     public function actionSearchSaleCustomers($q = '', $page = 1)

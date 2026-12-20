@@ -112,6 +112,7 @@ $config = [
         'class' => yii2mod\rbac\filters\AccessControl::class,
         'allowActions' => [
             'rbac/*',
+            'barcodes/*', // Access is enforced by BarcodesController.
             'data-reset/*', // Access is enforced by DataResetController.
             'site/login',
             'site/login2',

@@ -31,7 +31,36 @@ CSS
 );
 $customerDetailsUrl = Json::htmlEncode(Url::to(['/items/cdetails']));
 $selectedCustomerId = Json::htmlEncode((string) $customer->id);
+$scanUrl = Json::htmlEncode(Url::to(['/items/scan-barcode']));
 $this->registerJs("jQuery(function($) {
+    if (window.saleBarcodeKeyHandler) {
+        document.removeEventListener('keydown', window.saleBarcodeKeyHandler, true);
+    }
+    window.saleBarcodeKeyHandler = function(e) {
+        if (e.key !== 'Enter' || !$(e.target).is('.select2-search__field')) return;
+        var select = $('#items-name');
+        if (!select.length || !select.data('select2') || !select.data('select2').isOpen()) return;
+        var code = $.trim(e.target.value);
+        if (!/^LY[0-9A-F]{16}$/i.test(code)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var highlighted = $('.select2-container--open .select2-results__option--highlighted');
+        var input = $(e.target);
+        if (input.data('barcodePending')) return;
+        input.data('barcodePending', true);
+        $.getJSON({$scanUrl}, {code: code}).done(function(item) {
+            if (!input.closest('html').length) return;
+            if (item.id) {
+                select.select2('close');
+                select.append(new Option(item.text, item.id, true, true)).trigger('change');
+            } else if (highlighted.length) {
+                highlighted.trigger('mouseup');
+            }
+        }).fail(function() {
+            input.attr('title', 'Barcode lookup failed. Please try again.');
+        }).always(function() { input.removeData('barcodePending'); });
+    };
+    document.addEventListener('keydown', window.saleBarcodeKeyHandler, true);
     var customerDetailsUrl = {$customerDetailsUrl};
     $('#customers-id').on('change', function() {
         var customerId = $(this).val();
@@ -85,7 +114,7 @@ $this->registerJs("jQuery(function($) {
                 'data' => [],
                 'attribute' => 'name',
                 'options' => [
-                    'placeholder' => 'Select Item ...',
+                    'placeholder' => 'Select item, type 3+ characters or scan barcode',
                     'onchange' => '$(this.form).trigger("submit")',
                     'class' => 'span12',
                     'style' => 'margin-top:25px; width:100%;',

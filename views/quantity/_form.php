@@ -54,6 +54,13 @@ use kartik\select2\Select2;
                     <h5>Quantity-list</h5>
                 </div>
                 <div class="widget-content">
+                    <?= Html::beginForm(['create'], 'get', ['class' => 'form-inline', 'style' => 'margin-bottom:12px']) ?>
+                    <?= Html::textInput('stock_q', Yii::$app->request->get('stock_q', ''), [
+                        'class' => 'form-control', 'placeholder' => 'Search item name', 'aria-label' => 'Search item name',
+                    ]) ?>
+                    <?= Html::submitButton('Search', ['class' => 'btn btn-primary']) ?>
+                    <?= Html::a('Clear', ['create'], ['class' => 'btn btn-default']) ?>
+                    <?= Html::endForm() ?>
                     <table class="table table-bordered table-striped">
                         <thead>
                             <tr>
@@ -67,7 +74,7 @@ use kartik\select2\Select2;
                             <?php foreach ($provider_quantity as $items) { ?>
                                 <tr>
                                     <td><input type="checkbox" /></td>
-                                    <td><?= $items['name']; ?></td>
+                                    <td><?= Html::encode($items['name']); ?></td>
                                     <td><?= $items['quantity_t']; ?></td>
                                     <td><?= $items['last_update']; ?></td>
 

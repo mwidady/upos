@@ -35,10 +35,7 @@ $this->params['breadcrumbs'][] = $this->title;
                 <table class="table table-bordered table-invoice htable">
                 <tbody>
                 <tr>
-                <td style="width: 20%;">
-                <img style="width:100%;" src="<?=Yii::getAlias('@web').'/uploads/stations/'.$station->station->slogo;?>"/>
-                </td>
-                <td colspan="4" class="station" style="width: 60%;">
+                <td colspan="6" class="station">
                    <div class="header1"> <?php echo  $station->station->name; ?></div>
                    <div class="header2"> <?php echo  $station->station->description; ?></div>
                    <div class="header3"> <b>Address:</b><?php echo  $station->station->address; ?></div>
@@ -46,8 +43,6 @@ $this->params['breadcrumbs'][] = $this->title;
                    <div class="header5"> <b>Tel:</b><?php echo  $station->station->tel; ?></div>
                    <div class="header6"> <b>Fax:</b><?php echo  $station->station->fax; ?></div>
                    <div class="header7"> <b>Email:</b><?php echo  $station->station->email; ?></span>
-                </td>
-                <td style="width: 20%;">
                 </td>
                 </tr>
 

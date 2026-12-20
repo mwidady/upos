@@ -18,6 +18,13 @@ $this->params['breadcrumbs'][] = $this->title;
                 <h5>Stock Details</h5>
             </div>
             <div class="widget-content nopadding">
+                <?= Html::beginForm(['stock'], 'get', ['class' => 'form-inline', 'style' => 'padding:12px']) ?>
+                <?= Html::textInput('stock_q', Yii::$app->request->get('stock_q', ''), [
+                    'class' => 'form-control', 'placeholder' => 'Search item name', 'aria-label' => 'Search item name',
+                ]) ?>
+                <?= Html::submitButton('Search', ['class' => 'btn btn-primary']) ?>
+                <?= Html::a('Clear', ['stock'], ['class' => 'btn btn-default']) ?>
+                <?= Html::endForm() ?>
                 <table class="table table-bordered table-striped">
                     <thead>
                     <tr>
@@ -35,7 +42,7 @@ $this->params['breadcrumbs'][] = $this->title;
                     foreach($provider_items AS $items) { ?>
                         <tr>
                             <td><center><?=$count;?></center></td>
-                            <td><?=$items['name']; ?></td>
+                            <td><?= Html::encode($items['name']); ?></td>
                             <td><?=$items['quantity_t'];?></td>
                             <td><?=$items['bprice'];?></td>
                             <td><?=$items['sprice'];?></td>

@@ -176,6 +176,7 @@ use kartik\sidenav\SideNav;
                     ['label' => 'Expense Types', 'icon' => 'list', 'url' => Url::toRoute('/expense-types/index'),'active' => ($controlerName == 'expense-types'),'visible' => Yii::$app->user->can('Manage Expenditure')],
                     ['label' => 'Audit Trail', 'icon' => 'time', 'url' => Url::toRoute('/audit-trails/index'),'active' => ($controlerName == 'audit-trails'),'visible' => Yii::$app->user->can('Manage Role')],
                     ['label' => 'Reset Data', 'icon' => 'trash', 'url' => Url::toRoute('/data-reset/index'), 'active' => ($controlerName == 'data-reset'), 'visible' => \app\controllers\DataResetController::canReset()],
+                    ['label' => 'Item Barcodes', 'icon' => 'barcode', 'url' => Url::toRoute('/barcodes/index'), 'active' => ($controlerName == 'barcodes'), 'visible' => \app\controllers\BarcodesController::canManage()],
                     ['label' => 'Station Bill Payments' . ($pendingStationBillNotifications > 0 ? ' <span class="pull-right badge btn-warning">' . $pendingStationBillNotifications . '</span>' : ''), 'icon' => 'list', 'url' => Url::toRoute('/station-bill-payments/index'),'active' => ($controlerName == 'station-bill-payments'),'visible' => Yii::$app->user->can('Manage Station')],
                     ['label' => 'Batches', 'icon' => 'list', 'url' => Url::toRoute('/batches/index'),'active' => ($curentpage == 'batches/index'),'visible' => Yii::$app->user->can('Manage Batch')],
                     [
