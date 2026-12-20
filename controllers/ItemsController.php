@@ -1916,7 +1916,7 @@ $dataProvider = new SqlDataProvider([
             //'cssFile' => '@webroot/css/bootstrap.css',
             'cssFile' => '@webroot/css/style2.css',
             // any css to be embedded if required
-            'cssInline' => '.kv-heading-1{} .htable td{} .htable{}',
+            'cssInline' => file_get_contents(Yii::getAlias('@webroot/css/sales-pdf.css')),
             // set mPDF properties on the fly
             'options' => ['title' => 'POS INVOICE'],
             // call mPDF methods on the fly
@@ -1981,6 +1981,7 @@ $dataProvider = new SqlDataProvider([
         // $pdf = Yii::$app->pdf;
         //$pdf->content = $this->renderPartial('receipt', [
         $content = $this->renderPartial('receipt_final', [
+            'pdfPrint' => true,
             'receipt_items' => $receipt_items,
             'receipt_details' => $receipt_details,
             'station' => $station,
@@ -2006,7 +2007,7 @@ $dataProvider = new SqlDataProvider([
             // 'cssFile' => '@webroot/css/bootstrap.min.css',
             'cssFile' => '@webroot/css/style.css',
             // any css to be embedded if required
-            'cssInline' => '.kv-heading-1{font-size:10px} .htable td{border:1px solid #f5f5f5;} .htable{border:1px solid #f5f5f5; margin-left:5x;}',
+            'cssInline' => file_get_contents(Yii::getAlias('@webroot/css/sales-pdf.css')),
             // set mPDF properties on the fly
             'options' => ['title' => 'POS RECEIPT'],
             // call mPDF methods on the fly

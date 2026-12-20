@@ -20,7 +20,9 @@ $img = Url::to('@web/');
 
 $this->title = 'Receipt';
 $this->params['breadcrumbs'][] = $this->title;
+$pdfPrint = $pdfPrint ?? false;
 ?>
+<?php if (!$pdfPrint): ?>
 <div class="container-fluid">
     <div class="row-fluid">
         <div class="span12">
@@ -31,8 +33,9 @@ $this->params['breadcrumbs'][] = $this->title;
                 </div>
                 <div class="widget-content">
                     <div class="row-fluid">
+<?php endif; ?>
             <div class="receiptpage" style="">
-                <table class="table table-bordered table-invoice htable">
+                <table class="table table-bordered table-invoice htable"<?= $pdfPrint ? ' width="100%"' : '' ?>>
                 <tbody>
                 <tr>
                 <td colspan="6" class="station">
@@ -121,6 +124,15 @@ $this->params['breadcrumbs'][] = $this->title;
                 $count++;
                 }
                 ?>
+                <?php $vat = \app\components\InclusiveVat::breakdown($sum); ?>
+                <tr>
+                <td colspan="5"><strong>Subtotal (excluding VAT)</strong></td>
+                <td><center><?= number_format($vat['net'], 2); ?></center></td>
+                </tr>
+                <tr>
+                <td colspan="5"><strong>VAT (18% included)</strong></td>
+                <td><center><?= number_format($vat['vat'], 2); ?></center></td>
+                </tr>
                 <tr>
                 <td colspan="5"><strong>Total Amount Paid</strong></td>
                 <td colspan="1">
@@ -162,9 +174,11 @@ $this->params['breadcrumbs'][] = $this->title;
                     ?>
                 </div>
                 </div>
+<?php if (!$pdfPrint): ?>
                     </div>
                 </div>
             </div>
         </div>
     </div>
     </div>
+<?php endif; ?>

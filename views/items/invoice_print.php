@@ -131,12 +131,13 @@ $this->params['breadcrumbs'][] = $this->title;
                                 <tr>
                                   <td colspan="4"></td>
                                     <td colspan ="1" class="right"><strong>Subtotal</strong> <br>
-                                        <strong>Tax (18%)</strong> <br>
+                                        <strong>VAT (18% included)</strong> <br>
                                     </td>
                                     <td colspan ="1" class="right">
                                              <strong>
-                                               Tshs: <?=number_format($sum * 0.82,2);?> <br>
-                                               Tshs: <?=number_format($sum * 0.18,2);?> <br>
+                                               <?php $vat = \app\components\InclusiveVat::breakdown($sum); ?>
+                                               Tshs: <?=number_format($vat['net'],2);?> <br>
+                                               Tshs: <?=number_format($vat['vat'],2);?> <br>
                                             </strong>
                                     </td>
                                 </tr>
