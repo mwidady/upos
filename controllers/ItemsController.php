@@ -2005,7 +2005,7 @@ $dataProvider = new SqlDataProvider([
 
 
             // 'cssFile' => '@webroot/css/bootstrap.min.css',
-            'cssFile' => '@webroot/css/style.css',
+            'cssFile' => ['@webroot/css/style.css', '@webroot/css/receipt-layout.css'],
             // any css to be embedded if required
             'cssInline' => file_get_contents(Yii::getAlias('@webroot/css/sales-pdf.css')),
             // set mPDF properties on the fly

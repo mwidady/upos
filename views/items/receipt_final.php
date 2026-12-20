@@ -21,6 +21,9 @@ $img = Url::to('@web/');
 $this->title = 'Receipt';
 $this->params['breadcrumbs'][] = $this->title;
 $pdfPrint = $pdfPrint ?? false;
+if (!$pdfPrint) {
+    $this->registerCssFile('@web/css/receipt-layout.css');
+}
 ?>
 <?php if (!$pdfPrint): ?>
 <div class="container-fluid">
@@ -35,7 +38,15 @@ $pdfPrint = $pdfPrint ?? false;
                     <div class="row-fluid">
 <?php endif; ?>
             <div class="receiptpage" style="">
-                <table class="table table-bordered table-invoice htable"<?= $pdfPrint ? ' width="100%"' : '' ?>>
+                <table class="table table-bordered table-invoice htable receipt-layout"<?= $pdfPrint ? ' width="100%"' : '' ?>>
+                <colgroup>
+                    <col style="width:8%">
+                    <col style="width:20%">
+                    <col style="width:20%">
+                    <col style="width:14%">
+                    <col style="width:18%">
+                    <col style="width:20%">
+                </colgroup>
                 <tbody>
                 <tr>
                 <td colspan="6" class="station">
@@ -45,7 +56,7 @@ $pdfPrint = $pdfPrint ?? false;
                    <div class="header4"> <b>Location:</b><?php echo  $station->station->location; ?></div>
                    <div class="header5"> <b>Tel:</b><?php echo  $station->station->tel; ?></div>
                    <div class="header6"> <b>Fax:</b><?php echo  $station->station->fax; ?></div>
-                   <div class="header7"> <b>Email:</b><?php echo  $station->station->email; ?></span>
+                   <div class="header7"> <b>Email:</b> <?php echo  $station->station->email; ?></div>
                 </td>
                 </tr>
 
@@ -53,7 +64,7 @@ $pdfPrint = $pdfPrint ?? false;
                 <td class="branch" colspan="2">
                     <div class="headerb"> <b>Branch Name:</b> <?php  echo  $station->name;?></div>
                     <div class="headerb"> <b>Location:</b> <?php  echo  $station->location;?></div>
-                    <div class="headerb"> <b>Tel:</b> <?php  echo  $station->tel;?></span>
+                    <div class="headerb"> <b>Tel:</b> <?php  echo  $station->tel;?></div>
                 </td>
                 <td class="receiptheader" colspan="2">
                       <h1>Receipt</h1>
@@ -61,7 +72,7 @@ $pdfPrint = $pdfPrint ?? false;
                 <td class="invoicenoheader" colspan="2">
               <center>
             <strong>INVOICE #</strong> <?= $receipt_details['invoiceno']?><br>
-                <?= preg_replace('/\s+/', '', $receipt_details['pdatetime']);?></strong>
+                <?= Html::encode($receipt_details['pdatetime']); ?>
 
               </center> 
                 
@@ -91,7 +102,7 @@ $pdfPrint = $pdfPrint ?? false;
                 </td>
                 </tr>
                 <tr>
-                <td colspan="6">
+                <td colspan="6" class="section-title">
                 <center>
                     <h4>ITEM(S)</h4>
                 </center>
@@ -114,9 +125,8 @@ $pdfPrint = $pdfPrint ?? false;
                 <td colspan="2"><?=$items['name']; ?></td>
                 <td class="right"><?=$items['quantity']; ?></td>
                 <td class="right"><?=number_format($items['price'],2); ?></td>
-                <td><center>
+                <td class="right">
                 <strong><?=number_format($items['quantity'] * $items['price'],2);?></strong>
-                </center>
                 </td>
                 </tr>
                 <?php
@@ -127,18 +137,18 @@ $pdfPrint = $pdfPrint ?? false;
                 <?php $vat = \app\components\InclusiveVat::breakdown($sum); ?>
                 <tr>
                 <td colspan="5"><strong>Subtotal (excluding VAT)</strong></td>
-                <td><center><?= number_format($vat['net'], 2); ?></center></td>
+                <td class="right"><?= number_format($vat['net'], 2); ?></td>
                 </tr>
                 <tr>
                 <td colspan="5"><strong>VAT (18% included)</strong></td>
-                <td><center><?= number_format($vat['vat'], 2); ?></center></td>
+                <td class="right"><?= number_format($vat['vat'], 2); ?></td>
                 </tr>
                 <tr>
                 <td colspan="5"><strong>Total Amount Paid</strong></td>
                 <td colspan="1">
-                <center>
+                <div class="right">
                 <strong><?=number_format($sum,2);?></strong>
-                </center>
+                </div>
                 </td>
                 </tr>
                 <tr>

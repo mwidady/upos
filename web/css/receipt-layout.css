@@ -1,0 +1,34 @@
+.receiptpage {
+    width: 100%;
+}
+.receiptpage .receipt-layout {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin: 0;
+}
+.receiptpage .receipt-layout td,
+.receiptpage .receipt-layout th {
+    border: 1px solid #ccc;
+    padding: 8px;
+    vertical-align: middle;
+    text-align: left;
+    overflow-wrap: break-word;
+}
+.receiptpage .receipt-layout .station,
+.receiptpage .receipt-layout .receiptheader,
+.receiptpage .receipt-layout .section-title {
+    text-align: center;
+}
+.receiptpage .receipt-layout .invoicenoheader,
+.receiptpage .receipt-layout .right {
+    text-align: right;
+}
+.receiptpage .receipt-layout .receiptheader h1,
+.receiptpage .receipt-layout .section-title h4 {
+    margin: 0;
+}
+.receiptpage .receipt-layout .receiptheader h1 {
+    font-size: 20pt;
+    line-height: 1.2;
+}
