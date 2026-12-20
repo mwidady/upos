@@ -1543,7 +1543,7 @@ class ItemsController extends Controller
             return ['results' => [], 'more' => false];
         }
         $q = trim($q);
-        if ($q !== '' && mb_strlen($q, 'UTF-8') < 3) {
+        if (mb_strlen($q, 'UTF-8') < 3) {
             return ['results' => [], 'more' => false];
         }
 
@@ -1566,7 +1566,7 @@ class ItemsController extends Controller
         }
         BranchAccess::apply($query, 'i.branch_id', $user->branch_id);
         $page = max(1, min((int) $page, 1000));
-        $pageSize = $q === '' ? 5 : 20;
+        $pageSize = 20;
         $rows = $query->offset(($page - 1) * $pageSize)->limit($pageSize + 1)->all();
         $more = count($rows) > $pageSize;
         $results = array_slice($rows, 0, $pageSize);

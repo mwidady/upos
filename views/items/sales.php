@@ -41,7 +41,7 @@ $this->registerJs("jQuery(function($) {
         var select = $('#items-name');
         if (!select.length || !select.data('select2') || !select.data('select2').isOpen()) return;
         var code = $.trim(e.target.value);
-        if (!/^LY[0-9A-F]{16}$/i.test(code)) return;
+        if (code.length < 3) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         var highlighted = $('.select2-container--open .select2-results__option--highlighted');
@@ -53,8 +53,11 @@ $this->registerJs("jQuery(function($) {
             if (item.id) {
                 select.select2('close');
                 select.append(new Option(item.text, item.id, true, true)).trigger('change');
-            } else if (highlighted.length) {
-                highlighted.trigger('mouseup');
+            } else if ($.trim(input.val()) === code) {
+                var current = $('.select2-container--open .select2-results__option--highlighted');
+                if (current.length && current.text().toLowerCase().indexOf(code.toLowerCase()) !== -1) {
+                    current.trigger('mouseup');
+                }
             }
         }).fail(function() {
             input.attr('title', 'Barcode lookup failed. Please try again.');
@@ -121,7 +124,7 @@ $this->registerJs("jQuery(function($) {
                 ],
                 'pluginOptions' => [
                 'allowClear' => true,
-                'minimumInputLength' => 0,
+                'minimumInputLength' => 3,
                 'templateResult' => new JsExpression('function(item) {
                     if (!item.id) { return item.text; }
                     var $option = $("<span>", {"class": "sale-item-select-option"});
@@ -132,7 +135,7 @@ $this->registerJs("jQuery(function($) {
                 'templateSelection' => new JsExpression('function(item) {
                     if (!item.id) { return item.text; }
                     var $selection = $("<span>", {"class": "sale-item-select-selection"});
-                    $("<img>", {src: item.image, alt: ""}).appendTo($selection);
+                    $("<img>", {src: item.image || "images/no-image.svg", alt: ""}).appendTo($selection);
                     $("<span>").text(item.text || "").appendTo($selection);
                     return $selection;
                 }'),
