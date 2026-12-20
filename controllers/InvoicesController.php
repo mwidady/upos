@@ -192,7 +192,8 @@ class InvoicesController extends Controller
         'invoices.invoiceno',
          "customers.lname AS customer_name",
         'invoices.created_at',
-        'invoices.amount'
+        'invoices.amount',
+        'invoices.status',
         ])
     ->leftJoin('customers', 'customers.id = invoices.customer_id')
     ->orderBy(['invoices.id' => SORT_DESC]);

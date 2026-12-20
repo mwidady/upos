@@ -112,7 +112,7 @@ use kartik\sidenav\SideNav;
                 'active' => ($curentpage == 'invoices/index' && (Yii::$app->request->get('InvoicesSearch')['status'] ?? '') == 'NOT PAID')
             ],
             [
-                'label' => 'Reports',
+                'label' => 'Reports <span class="pull-right badge btn-danger">5</span>',
                 'icon' => 'list',
                 'visible' => Yii::$app->user->can('Manage Transaction') || Yii::$app->user->can('Manage Item'),
                 'active' => in_array($curentpage, [
@@ -160,7 +160,7 @@ use kartik\sidenav\SideNav;
                 ],
             ],
             [
-                'label' => 'Settings <span class="pull-right badge btn-danger">7</span>',
+                'label' => 'Settings <span class="pull-right badge btn-danger">12</span>',
                 'icon' => 'edit',
                 'items' => [
                     ['label' => 'Users', 'icon' => 'list', 'url' => Url::toRoute('/user/index'),'active' => ($curentpage == 'user/index'),'visible' => Yii::$app->user->can('Manage User')],
