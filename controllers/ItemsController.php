@@ -1084,9 +1084,9 @@ class ItemsController extends Controller
             $payment->paid_by = $invoice->customer_id;
             $payment->received_by = Yii::$app->user->id;
             $payment->invoice_id = $invoice->id;
-            $payment->paid_date = date('Y-m-d h:i:s');
+            $payment->paid_date = date('Y-m-d H:i:s');
             $payment->created_by = Yii::$app->user->id;
-            $payment->created_at = date('Y-m-d h:i:s');
+            $payment->created_at = date('Y-m-d H:i:s');
 
             $payment->save(false);
 
@@ -1182,9 +1182,9 @@ class ItemsController extends Controller
             $payment->paid_by = $invoice->customer_id;
             $payment->received_by = Yii::$app->user->id;
             $payment->invoice_id = $invoice->id;
-            $payment->paid_date = date('Y-m-d h:i:s');
+            $payment->paid_date = date('Y-m-d H:i:s');
             $payment->created_by = Yii::$app->user->id;
-            $payment->created_at = date('Y-m-d h:i:s');
+            $payment->created_at = date('Y-m-d H:i:s');
 
             $payment->save(false);
 

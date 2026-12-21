@@ -70,7 +70,7 @@ class FaqController extends Controller
         if ($model->load(Yii::$app->request->post())) {
             $branchId= User::findOne(Yii::$app->user->id)->branch_id;
             $model->created_by = Yii::$app->user->id;
-            $model->created_at = date('Y-m-d h:i:s');
+            $model->created_at = date('Y-m-d H:i:s');
             $model->branch_id=$branchId;
             $model->save();
             return $this->redirect(['view', 'id' => $model->id]);

@@ -3,6 +3,7 @@ use kartik\mpdf\Pdf;
 $params = require(__DIR__ . '/params.php');
 $config = [
     'id' => 'basic',
+    'timeZone' => 'Africa/Dar_es_Salaam',
     'basePath' => dirname(__DIR__),
     'bootstrap' => ['log'],
 

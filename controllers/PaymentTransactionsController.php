@@ -77,7 +77,7 @@ class PaymentTransactionsController extends Controller
             $model->paid_by =$invoice->customer_id;
             $model->received_by =Yii::$app->user->id;
             $model->created_by =Yii::$app->user->id;
-            $model->created_at =date('Y-m-d h:i:s');
+            $model->created_at = date('Y-m-d H:i:s');
 
             $model->save(false);
             return $this->redirect(['view', 'id' => $model->id]);
