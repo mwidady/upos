@@ -5,6 +5,7 @@ namespace app\controllers;
 use Yii;
 use app\components\BranchAccess;
 use app\components\ItemBarcode;
+use app\components\BarcodeSheet;
 use app\models\AuditTrail;
 use app\models\Items;
 use yii\data\ActiveDataProvider;
@@ -12,6 +13,8 @@ use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
+use yii\web\BadRequestHttpException;
+use yii\web\Response;
 
 class BarcodesController extends Controller
 {
@@ -27,7 +30,9 @@ class BarcodesController extends Controller
                 'class' => AccessControl::class,
                 'rules' => [['allow' => true, 'matchCallback' => function () { return self::canManage(); }]],
             ],
-            'verbs' => ['class' => VerbFilter::class, 'actions' => ['generate' => ['POST']]],
+            'verbs' => ['class' => VerbFilter::class, 'actions' => [
+                'generate' => ['POST'], 'generate-all' => ['POST'],
+            ]],
         ];
     }
 
@@ -46,24 +51,58 @@ class BarcodesController extends Controller
     public function actionGenerate($id)
     {
         $item = $this->findItem($id);
-        if (!$item->barcode) {
-            for ($attempt = 0; $attempt < 5; $attempt++) {
-                $code = ItemBarcode::generate();
+        $this->generateMissingBarcode($item->id);
+        return $this->redirect(['index']);
+    }
+
+    public function actionGenerateAll()
+    {
+        $lastId = 0;
+        $generated = 0;
+        $failed = 0;
+        do {
+            $ids = $this->itemQuery()
+                ->select('id')
+                ->andWhere(['or', ['barcode' => null], ['barcode' => '']])
+                ->andWhere(['>', 'id', $lastId])
+                ->orderBy(['id' => SORT_ASC])
+                ->limit(200)
+                ->column();
+            foreach ($ids as $id) {
+                $lastId = $id;
                 try {
-                    $changed = Items::updateAll(['barcode' => $code], ['and', ['id' => $item->id],
-                        ['or', ['barcode' => null], ['barcode' => '']]]);
-                    if ($changed) {
-                        AuditTrail::record(AuditTrail::ACTION_UPDATE, 'Items', $item->id, [], ['barcode' => $code], 'Generated item barcode');
-                    }
-                    break;
+                    $generated += (int) $this->generateMissingBarcode($id);
                 } catch (\yii\db\IntegrityException $exception) {
-                    if ($attempt === 4) {
-                        throw $exception;
-                    }
+                    $failed++;
+                    Yii::error($exception, __METHOD__);
                 }
             }
-        }
+        } while (count($ids) === 200);
+
+        Yii::$app->session->setFlash($failed ? 'warning' : 'success',
+            "Generated {$generated} barcode(s)." . ($failed ? " Failed: {$failed}." : ''));
         return $this->redirect(['index']);
+    }
+
+    private function generateMissingBarcode($id)
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $code = ItemBarcode::generate();
+            try {
+                $changed = Items::updateAll(['barcode' => $code], ['and', ['id' => $id],
+                    ['or', ['barcode' => null], ['barcode' => '']]]);
+            } catch (\yii\db\IntegrityException $exception) {
+                if ($attempt === 4) {
+                    throw $exception;
+                }
+                continue;
+            }
+            if ($changed) {
+                AuditTrail::record(AuditTrail::ACTION_UPDATE, 'Items', $id, [], ['barcode' => $code], 'Generated item barcode');
+            }
+            return (bool) $changed;
+        }
+        return false;
     }
 
     public function actionPrint($id)
@@ -73,6 +112,32 @@ class BarcodesController extends Controller
             throw new NotFoundHttpException('Generate a barcode for this item first.');
         }
         return $this->renderPartial('print', ['item' => $item, 'svg' => ItemBarcode::svg($item->barcode)]);
+    }
+
+    public function actionSheet($width = 65, $height = 20, $gap = 2)
+    {
+        foreach ([[$width, 25, 100], [$height, 14, 60], [$gap, 1, 10]] as $dimension) {
+            if (!is_numeric($dimension[0]) || $dimension[0] < $dimension[1] || $dimension[0] > $dimension[2]) {
+                throw new BadRequestHttpException('Invalid label dimensions.');
+            }
+        }
+        $sheet = new BarcodeSheet((float) $width, (float) $height, (float) $gap, Yii::getAlias('@runtime'));
+        $count = 0;
+        $query = $this->itemQuery()->select(['name', 'barcode'])
+            ->andWhere(['not', ['barcode' => null]])
+            ->andWhere(['<>', 'barcode', ''])->orderBy(['id' => SORT_ASC])->asArray();
+        foreach ($query->each(200) as $item) {
+            if ($sheet->add($item['name'], $item['barcode'])) {
+                $count++;
+            }
+        }
+        if (!$count) {
+            Yii::$app->session->setFlash('warning', 'No printable barcodes found. Generate missing barcodes first.');
+            return $this->redirect(['index']);
+        }
+        return Yii::$app->response->sendContentAsFile($sheet->output(), 'item-barcode-sheets.pdf', [
+            'mimeType' => 'application/pdf', 'inline' => true,
+        ]);
     }
 
     private function itemQuery()
