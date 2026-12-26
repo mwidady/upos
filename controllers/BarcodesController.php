@@ -114,14 +114,19 @@ class BarcodesController extends Controller
         return $this->renderPartial('print', ['item' => $item, 'svg' => ItemBarcode::svg($item->barcode)]);
     }
 
-    public function actionSheet($width = 65, $height = 20, $gap = 2)
+    public function actionSheet($width = 65, $height = 20, $gap = 2, $columns = 35)
     {
         foreach ([[$width, 25, 100], [$height, 14, 60], [$gap, 1, 10]] as $dimension) {
             if (!is_numeric($dimension[0]) || $dimension[0] < $dimension[1] || $dimension[0] > $dimension[2]) {
                 throw new BadRequestHttpException('Invalid label dimensions.');
             }
         }
-        $sheet = new BarcodeSheet((float) $width, (float) $height, (float) $gap, Yii::getAlias('@runtime'));
+        if (!is_scalar($columns) || !preg_match('/^[0-9]+$/D', (string) $columns)
+            || (int) $columns < 1 || (int) $columns > 100
+            || 6 + (int) $columns * (float) $width + ((int) $columns - 1) * (float) $gap > 5000) {
+            throw new BadRequestHttpException('Choose 1 to 100 labels per row with a total width no greater than 5000 mm.');
+        }
+        $sheet = new BarcodeSheet((float) $width, (float) $height, (float) $gap, Yii::getAlias('@runtime'), (int) $columns);
         $count = 0;
         $query = $this->itemQuery()->select(['name', 'barcode'])
             ->andWhere(['not', ['barcode' => null]])

@@ -20,9 +20,11 @@ $this->params['breadcrumbs'][] = $this->title;
     ]) ?>
     <p>Generate a Code 128 barcode, then print its label and attach it to the item.</p>
     <div class="well">
-        <strong>Print all barcode labels (35 per row)</strong>
-        <p>Set the physical label size and cutting gap in millimetres. Prints all accessible items with barcodes, not just this page.</p>
+        <strong>Print all barcode labels</strong>
+        <p>Set labels per row, physical label size and cutting gap. Prints all accessible items with barcodes, not just this page.</p>
         <?= Html::beginForm(['sheet'], 'get', ['class' => 'form-inline', 'target' => '_blank']) ?>
+        <?= Html::label('Labels per row', 'label-columns') ?>
+        <?= Html::input('number', 'columns', 35, ['id' => 'label-columns', 'min' => 1, 'max' => 100, 'step' => 1, 'required' => true, 'class' => 'form-control']) ?>
         <?= Html::label('Width (mm)', 'label-width') ?>
         <?= Html::input('number', 'width', 65, ['id' => 'label-width', 'min' => 25, 'max' => 100, 'step' => '0.1', 'required' => true, 'class' => 'form-control']) ?>
         <?= Html::label('Height (mm)', 'label-height') ?>

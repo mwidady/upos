@@ -6,7 +6,6 @@ use Mpdf\Mpdf;
 
 final class BarcodeSheet
 {
-    const COLUMNS = 35;
     const ROWS_PER_PAGE = 10;
     const MARGIN = 3;
 
@@ -14,14 +13,16 @@ final class BarcodeSheet
     private $width;
     private $height;
     private $gap;
+    private $columns;
     private $count = 0;
 
-    public function __construct($width, $height, $gap, $tempDir)
+    public function __construct($width, $height, $gap, $tempDir, $columns = 35)
     {
         $this->width = $width;
         $this->height = $height;
         $this->gap = $gap;
-        $pageWidth = 2 * self::MARGIN + self::COLUMNS * $width + (self::COLUMNS - 1) * $gap;
+        $this->columns = $columns;
+        $pageWidth = 2 * self::MARGIN + $columns * $width + ($columns - 1) * $gap;
         $pageHeight = 2 * self::MARGIN + self::ROWS_PER_PAGE * $height + (self::ROWS_PER_PAGE - 1) * $gap;
         $this->pdf = new Mpdf([
             'format' => [$pageWidth, $pageHeight], 'orientation' => 'P',
@@ -42,13 +43,13 @@ final class BarcodeSheet
             return false;
         }
 
-        $perPage = self::COLUMNS * self::ROWS_PER_PAGE;
+        $perPage = $this->columns * self::ROWS_PER_PAGE;
         $slot = $this->count % $perPage;
         if ($slot === 0) {
             $this->pdf->AddPage();
         }
-        $col = $slot % self::COLUMNS;
-        $row = intdiv($slot, self::COLUMNS);
+        $col = $slot % $this->columns;
+        $row = intdiv($slot, $this->columns);
         $x = self::MARGIN + $col * ($this->width + $this->gap);
         $y = self::MARGIN + $row * ($this->height + $this->gap);
 
